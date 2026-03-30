@@ -1,0 +1,31 @@
+micronaut:
+  application:
+    name: mcp-server
+  server:
+    port: 8002
+  metrics:
+    enabled: true
+    export:
+      prometheus:
+        enabled: true
+        step: PT1M
+
+otel:
+  traces:
+    exporter: otlp
+  exporter:
+    otlp:
+      endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4317}"
+      headers:
+        Authorization: "${OTEL_EXPORTER_OTLP_AUTH_HEADER:}"
+
+# External API configuration
+external:
+  api:
+    base-url: "${EXTERNAL_API_BASE_URL:https://api.example.com}"
+    api-key: "${EXTERNAL_API_KEY:changeme}"
+    timeout-seconds: 30
+
+logger:
+  levels:
+    com.company.mcpserver: DEBUG

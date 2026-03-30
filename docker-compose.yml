@@ -1,0 +1,62 @@
+# Root-level docker-compose for LOCAL DEVELOPMENT only.
+# In production, deploy each service to your container platform (K8s, ECS, etc.)
+# and configure the OTel Collector as a sidecar or DaemonSet.
+
+services:
+  # ─── OpenTelemetry Collector ─────────────────────────────────────────────
+  # Single collection point. Receives telemetry from all three apps and
+  # exports to Grafana Cloud (Tempo, Prometheus, Loki).
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.101.0
+    command: [ "--config=/etc/otel/config.yaml" ]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317" # OTLP gRPC   (all apps → collector)
+      - "4318:4318" # OTLP HTTP   (alternative)
+      - "8888:8888" # Collector self-metrics
+    env_file:
+      - .env # Grafana Cloud credentials (copy from .env.example)
+    restart: unless-stopped
+
+  # ─── Agent Brain (Python) ────────────────────────────────────────────────
+  agent-brain:
+    build:
+      context: ./agent-brain
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./agent-brain/.env
+    depends_on:
+      - otel-collector
+    restart: unless-stopped
+
+  # ─── API Facade (Micronaut / Kotlin) ─────────────────────────────────────
+  api-facade:
+    build:
+      context: ./api-facade
+    ports:
+      - "8080:8080"
+    env_file:
+      - ./api-facade/.env
+    environment:
+      AGENT_BRAIN_URL: http://agent-brain:8001
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      - agent-brain
+      - otel-collector
+    restart: unless-stopped
+
+  # ─── MCP Server (Micronaut / Kotlin) ─────────────────────────────────────
+  mcp-server:
+    build:
+      context: ./mcp-server
+    ports:
+      - "8002:8002" # Expose locally for development; remove in production
+    env_file:
+      - ./mcp-server/.env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      - otel-collector
+    restart: unless-stopped

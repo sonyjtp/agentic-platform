@@ -1,0 +1,47 @@
+micronaut:
+  application:
+    name: api-facade
+  server:
+    port: 8080
+  security:
+    enabled: true
+    intercept-url-map:
+      - pattern: /health
+        access: isAnonymous()
+      - pattern: /prometheus
+        access: isAnonymous()  # Restrict in prod — allow only your Prometheus scraper IP
+      - pattern: /**
+        access: isAuthenticated()
+    token:
+      jwt:
+        signatures:
+          secret:
+            generator:
+              secret: "${JWT_SECRET:change-me-min-32-chars-xxxxxxxxxxxxxx}"
+  metrics:
+    enabled: true
+    export:
+      prometheus:
+        enabled: true
+        step: PT1M  # scrape interval
+
+# OpenTelemetry — forwards traces to the OTel Collector (→ Grafana Cloud Tempo)
+otel:
+  traces:
+    exporter: otlp
+  exporter:
+    otlp:
+      endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4317}"
+      headers:
+        Authorization: "${OTEL_EXPORTER_OTLP_AUTH_HEADER:}"
+
+# Agent Brain upstream URL
+agent:
+  brain:
+    url: "${AGENT_BRAIN_URL:http://localhost:8001}"
+    internal-secret: "${INTERNAL_SECRET:change-me-internal-shared-secret}"
+
+logger:
+  levels:
+    com.company.apifacade: DEBUG
+    io.micronaut.security: DEBUG

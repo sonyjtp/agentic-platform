@@ -1,0 +1,55 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317   # All three apps send here
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+  # Redact any attributes that might contain secrets before sending to cloud
+  attributes/redact:
+    actions:
+      - key: http.request.header.authorization
+        action: delete
+      - key: http.request.header.x-api-key
+        action: delete
+      - key: http.request.header.x-internal-secret
+        action: delete
+
+exporters:
+  # Traces → Grafana Cloud Tempo
+  otlp/grafana:
+    endpoint: "${GRAFANA_OTLP_ENDPOINT}"
+    headers:
+      authorization: "Basic ${GRAFANA_OTLP_AUTH}"
+
+  # Metrics → Grafana Cloud Prometheus (remote write)
+  prometheusremotewrite:
+    endpoint: "${GRAFANA_PROMETHEUS_ENDPOINT}"
+    headers:
+      authorization: "Basic ${GRAFANA_PROMETHEUS_AUTH}"
+
+  # Logs → Grafana Cloud Loki
+  loki:
+    endpoint: "${GRAFANA_LOKI_ENDPOINT}"
+    headers:
+      authorization: "Basic ${GRAFANA_LOKI_AUTH}"
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/redact, batch]
+      exporters: [otlp/grafana]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheusremotewrite]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [loki]
