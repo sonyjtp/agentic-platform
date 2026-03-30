@@ -22,11 +22,11 @@ services:
   # ─── Agent Brain (Python) ────────────────────────────────────────────────
   agent-brain:
     build:
-      context: ./agent-brain
+      context: agent-brain2
     ports:
       - "8001:8001"
     env_file:
-      - ./agent-brain/.env
+      - agent-brain2/.env
     depends_on:
       - otel-collector
     restart: unless-stopped
